@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calligraphy Shadow Studio</title>
+<meta name="description" content="A draw-along tool for placing shadows on hand-lettered type. Pick a direction, pick a construction — extrude, flare, one-point perspective, drop — and see exactly which edges take shadow.">
+<link rel="canonical" href="https://shadow.adumb.dev/">
+<link rel="icon" href="/favicon.svg">
+<meta name="theme-color" content="#14161a">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shadow.adumb.dev/">
+<meta property="og:title" content="Calligraphy Shadow Studio">
+<meta property="og:description" content="Pick a direction, pick a construction, and see exactly which edges of a hand-lettered word take shadow.">
+<meta name="twitter:card" content="summary">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --panel:#14161a; --panel2:#1c1f25; --line:#2b3038;
+    --ink:#e9e7e3; --muted:#8d95a1; --accent:#d9a94b;
+  }
+  html,body{height:100%;margin:0}
+  body{
+    font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    color:var(--ink);background:var(--panel);overflow:hidden;
+  }
+  .app{display:grid;grid-template-columns:300px 1fr;height:100vh}
+  .app.isBare{grid-template-columns:0 1fr}
+  .app.isBare .panel{display:none}
+
+  .panel{
+    background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:16px 16px 48px;
+  }
+  .panel-title{
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent);margin:0 0 14px;
+  }
+  .group{border-top:1px solid var(--line);padding:12px 0}
+  .group:first-of-type{border-top:0;padding-top:0}
+  .group-name{
+    font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 10px;
+  }
+  .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:9px}
+  .row label{color:var(--muted)}
+  .row .val{color:var(--ink);font-variant-numeric:tabular-nums;font-size:11px;min-width:34px;text-align:right}
+  .row.stack{grid-template-columns:1fr;gap:5px}
+  .row.isOff{opacity:.35}
+  .row.isOff input{pointer-events:none}
+
+  textarea,select,input[type=text],input[type=number]{
+    width:100%;background:var(--panel2);color:var(--ink);
+    border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit;
+  }
+  textarea{resize:vertical;min-height:56px;line-height:1.3}
+  select{appearance:none;cursor:pointer}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+  input[type=color]{
+    width:34px;height:26px;padding:0;background:none;border:1px solid var(--line);
+    border-radius:5px;cursor:pointer
+  }
+  input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:12px}
+  .pad button{
+    aspect-ratio:1;background:var(--panel2);border:1px solid var(--line);
+    border-radius:6px;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;
+    display:grid;place-items:center;transition:.12s
+  }
+  .pad button:hover{border-color:#3c434e;color:var(--ink)}
+  .pad button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1206}
+
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:12px}
+  .seg button{
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+    color:var(--muted);cursor:pointer;padding:6px 2px;font:inherit;font-size:10px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+  }
+  .seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1206}
+
+  .info{
+    display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;
+    vertical-align:1px;border:1px solid var(--line);border-radius:50%;
+    background:var(--panel2);color:var(--muted);cursor:pointer;
+    font:italic 600 9px/1 Georgia,serif;padding:0;transition:.12s
+  }
+  .info:hover{border-color:var(--accent);color:var(--accent)}
+  .info[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#1a1206}
+
+  .tip{
+    position:fixed;z-index:20;width:274px;background:#101216;
+    border:1px solid #343b45;border-radius:9px;padding:12px 13px;
+    box-shadow:0 18px 40px rgba(0,0,0,.55)
+  }
+  .tip[hidden]{display:none}
+  .tip h4{margin:0 0 6px;font-size:12px;letter-spacing:.02em;color:var(--accent)}
+  .tip p{margin:0;font-size:12px;line-height:1.55;color:#c3c8d0}
+  .tipLinks{display:flex;flex-direction:column;gap:3px;margin-top:9px}
+  .tipLinks a{
+    color:#7fa8e0;text-decoration:none;font-size:11px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace
+  }
+  .tipLinks a:hover{text-decoration:underline}
+  .tipLinks a::before{content:"↗ MDN · "; color:#5d6673}
+
+  .hint{color:#5d6673;font-size:11px;line-height:1.5;margin:14px 0 0}
+  .hint kbd{
+    background:var(--panel2);border:1px solid var(--line);border-radius:3px;
+    padding:0 4px;font:inherit;font-size:10px;color:var(--muted)
+  }
+
+  .stage{position:relative;overflow:auto;display:grid;place-items:center}
+  .guides{position:absolute;inset:0;pointer-events:none;display:none}
+  .guides.isOn{display:block}
+  .canvas{position:relative;display:grid;place-items:center;min-width:100%;min-height:100%;padding:64px}
+  .word{position:relative;line-height:1;white-space:pre}
+  .shadowGroup{position:absolute;inset:0}
+  .layer{position:absolute;top:50%;left:50%;white-space:pre;-webkit-text-stroke-width:0}
+  .face{position:relative}
+
+  .vpMark{
+    position:absolute;top:50%;left:50%;width:13px;height:13px;
+    border:1px dashed var(--accent);border-radius:50%;pointer-events:none;opacity:.85
+  }
+  .vpMark::after{
+    content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent)
+  }
+  .app.isBare .vpMark{display:none}
+
+  .bareBadge{
+    position:absolute;bottom:12px;right:14px;color:#7b8492;font-size:11px;
+    opacity:0;transition:.2s;pointer-events:none
+  }
+  .app.isBare .bareBadge{opacity:1}
+
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr;grid-template-rows:1fr minmax(0,46vh)}
+    .app.isBare{grid-template-columns:1fr;grid-template-rows:1fr 0}
+    .stage{grid-row:1}
+    .panel{grid-row:2;border-right:0;border-top:1px solid var(--line);padding-bottom:24px}
+    .panel-title{position:sticky;top:-16px;background:var(--panel);padding:4px 0 8px;margin:0 0 8px;z-index:2}
+    .tip{width:min(274px,calc(100vw - 20px))}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="panel" id="panel">
+    <h1 class="panel-title">Calligraphy Shadow Studio</h1>
+
+    <div class="group">
+      <div class="row stack" data-info="text">
+        <label for="text">Word</label>
+        <textarea id="text" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group-name">Shadow</p>
+      <div class="row" data-info="three"><label for="three">3D effect</label><input type="checkbox" id="three"></div>
+
+      <div class="row" data-info="dir"><label>Direction</label></div>
+      <div class="pad" id="pad">
+        <button data-dir="tl" title="Top left">↖</button>
+        <button data-dir="t"  title="Top">↑</button>
+        <button data-dir="tr" title="Top right">↗</button>
+        <button data-dir="l"  title="Left">←</button>
+        <button data-dir="c"  title="None">•</button>
+        <button data-dir="r"  title="Right">→</button>
+        <button data-dir="bl" title="Bottom left">↙</button>
+        <button data-dir="b"  title="Bottom">↓</button>
+        <button data-dir="br" title="Bottom right">↘</button>
+      </div>
+
+      <div class="row" data-info="mode"><label>Construction</label></div>
+      <div class="seg" id="mode">
+        <button data-mode="extrude" title="Parallel walls">Extrude</button>
+        <button data-mode="flare" title="Copies grow as they recede">Flare</button>
+        <button data-mode="vanish" title="One-point perspective">Vanish</button>
+        <button data-mode="drop" title="Single offset copy">Drop</button>
+      </div>
+
+      <div class="row" data-info="depth"><label for="depth">Depth</label><span class="val" id="depthVal"></span></div>
+      <div class="row stack"><input type="range" id="depth" min="0" max="160" step="1"></div>
+      <div class="row" id="amountRow" data-info="amount"><label for="amount"><span id="amountLabel">Flare</span></label><span class="val" id="amountVal"></span></div>
+      <div class="row stack" id="amountSlider"><input type="range" id="amount" min="0" max="40" step="1"></div>
+      <div class="row" data-info="blur"><label for="blur">Blur</label><span class="val" id="blurVal"></span></div>
+      <div class="row stack"><input type="range" id="blur" min="0" max="40" step="1"></div>
+      <div class="row" data-info="opacity"><label for="opacity">Opacity</label><span class="val" id="opacityVal"></span></div>
+      <div class="row stack"><input type="range" id="opacity" min="5" max="100" step="1"></div>
+      <div class="row" data-info="shadowColor"><label for="shadowColor">Shadow color</label><input type="color" id="shadowColor"></div>
+    </div>
+
+    <div class="group">
+      <p class="group-name">Letters</p>
+      <div class="row stack" data-info="font">
+        <label for="font">Font</label>
+        <select id="font"></select>
+      </div>
+      <div class="row stack" data-info="customFont">
+        <label for="customFont">Custom family</label>
+        <input type="text" id="customFont" placeholder="e.g. Snell Roundhand" spellcheck="false">
+      </div>
+      <div class="row" data-info="fill"><label>Fill</label></div>
+      <div class="seg" id="fill">
+        <button data-fill="ink">Solid</button>
+        <button data-fill="paper">Hollow</button>
+        <button data-fill="none">Open</button>
+      </div>
+      <div class="row" data-info="size"><label for="size">Size</label><span class="val" id="sizeVal"></span></div>
+      <div class="row stack"><input type="range" id="size" min="24" max="420" step="1"></div>
+      <div class="row" data-info="weight"><label for="weight">Weight</label><span class="val" id="weightVal"></span></div>
+      <div class="row stack"><input type="range" id="weight" min="100" max="900" step="100"></div>
+      <div class="row" data-info="tracking"><label for="tracking">Tracking</label><span class="val" id="trackingVal"></span></div>
+      <div class="row stack"><input type="range" id="tracking" min="-20" max="80" step="1"></div>
+      <div class="row" data-info="slant"><label for="slant">Slant</label><span class="val" id="slantVal"></span></div>
+      <div class="row stack"><input type="range" id="slant" min="-30" max="30" step="1"></div>
+      <div class="row" data-info="stroke"><label for="stroke">Outline</label><span class="val" id="strokeVal"></span></div>
+      <div class="row stack"><input type="range" id="stroke" min="0" max="14" step="0.5"></div>
+      <div class="row" data-info="inkColor"><label for="inkColor">Ink</label><input type="color" id="inkColor"></div>
+    </div>
+
+    <div class="group">
+      <p class="group-name">Paper</p>
+      <div class="row" data-info="bg"><label for="bg">Background</label><input type="color" id="bg"></div>
+      <div class="row" data-info="guidesOn"><label for="guidesOn">Slant guides</label><input type="checkbox" id="guidesOn"></div>
+      <div class="row" data-info="guideAngle"><label for="guideAngle">Guide angle</label><span class="val" id="guideAngleVal"></span></div>
+      <div class="row stack"><input type="range" id="guideAngle" min="0" max="89" step="1"></div>
+      <div class="row" data-info="guideGap"><label for="guideGap">Guide gap</label><span class="val" id="guideGapVal"></span></div>
+      <div class="row stack"><input type="range" id="guideGap" min="12" max="120" step="1"></div>
+    </div>
+
+    <p class="hint">
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move shadow direction ·
+      <kbd>3</kbd> toggle 3D · <kbd>h</kbd> hide panel
+    </p>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="guides" id="guides"></div>
+    <div class="canvas">
+      <div class="word" id="word"></div>
+    </div>
+    <span class="bareBadge">press h for controls</span>
+  </main>
+</div>
+
+<div class="tip" id="tip" role="dialog" aria-live="polite" hidden>
+  <h4></h4>
+  <p></p>
+  <div class="tipLinks"></div>
+</div>
+
+<script>
+const MDN = 'https://developer.mozilla.org/en-US/docs/Web/CSS/';
+
+const INFO = {
+  text: {
+    title:'Word',
+    body:'The text you are practicing. Press Enter for multiple lines. Rendered with white-space: pre, so line breaks and runs of spaces survive exactly as typed.',
+    links:[['white-space', MDN+'white-space']]
+  },
+  three: {
+    title:'3D effect',
+    body:'Master switch for the shadow stack. Turning it off leaves the bare letterform, which is how you check that the skeleton reads before committing to a shadow.',
+    links:[['transform', MDN+'transform']]
+  },
+  dir: {
+    title:'Shadow direction',
+    body:'Where the shadow falls, so the light sits on the opposite side. Pick one direction and hold it for every letter in the word: inconsistent direction is the fastest way to make hand-lettered shadows look wrong. Arrow keys nudge the pad; the centre dot turns the shadow off.',
+    links:[['translate()', MDN+'transform-function/translate']]
+  },
+  mode: {
+    title:'Construction',
+    body:'How the shadow is built. Extrude stacks same-size copies along the direction, giving parallel walls (the classic block shadow). Flare grows each copy as it recedes, so the walls splay outward. Vanish shrinks them instead, so every wall edge converges on a single point: true one-point perspective, the 20th Century Fox construction. Drop places one offset copy, meant to be blurred into a cast shadow.',
+    links:[['scale()', MDN+'transform-function/scale'],['text-shadow', MDN+'text-shadow']]
+  },
+  depth: {
+    title:'Depth',
+    body:'How far the shadow travels from the face, in pixels. For the three stacked modes this also sets how many copies get drawn (about 1.4 per pixel, capped at 90) so the wall stays solid instead of showing stripes.',
+    links:[['translate()', MDN+'transform-function/translate']]
+  },
+  amount: {
+    title:'Flare / Converge',
+    body:'Only active in Flare and Vanish. In Flare it is how much larger the farthest copy is than the face. In Vanish it is how much smaller: at 100 the extrusion would collapse to a point, so it stops at 95. In Vanish the dashed marker on the canvas is the actual vanishing point, at depth divided by converge.',
+    links:[['scale()', MDN+'transform-function/scale']]
+  },
+  blur: {
+    title:'Blur',
+    body:'Softens the whole shadow group with a CSS filter. On a stacked mode it just reads as fog; it earns its keep in Drop mode, where one blurred copy looks like a shadow cast onto the paper rather than a solid side wall.',
+    links:[['blur()', MDN+'filter-function/blur'],['filter', MDN+'filter']]
+  },
+  opacity: {
+    title:'Opacity',
+    body:'Fades the shadow group as a single unit. Applying opacity per copy instead would band visibly wherever copies overlap, which is why it lives on the wrapper.',
+    links:[['opacity', MDN+'opacity']]
+  },
+  shadowColor: {
+    title:'Shadow color',
+    body:'Fill and outline color of every shadow copy. A convincing pick is the paper hue pushed darker and slightly toward the ink, rather than neutral grey.',
+    links:[['<color>', MDN+'color_value']]
+  },
+  font: {
+    title:'Font',
+    body:'Family used for the face and every shadow copy. The script faces at the top (Snell Roundhand, Apple Chancery, Zapfino) ship with macOS and will fall back to generic cursive elsewhere.',
+    links:[['font-family', MDN+'font-family']]
+  },
+  customFont: {
+    title:'Custom family',
+    body:'Any family installed on this machine. Overrides the picker whenever it is not empty. Multi-word names need quotes if you also list fallbacks.',
+    links:[['font-family', MDN+'font-family']]
+  },
+  fill: {
+    title:'Fill',
+    body:'Solid paints the face in ink. Hollow paints it in the paper color, so the extrusion shows only outside the letter: this is the view to draw from, because it marks exactly which edges get shadow. Open leaves the face transparent and lets the extrusion show through the counters.',
+    links:[['color', MDN+'color'],['-webkit-text-stroke', MDN+'-webkit-text-stroke']]
+  },
+  size: {
+    title:'Size',
+    body:'Font size in pixels. Depth, outline and tracking are all absolute pixel values, so they do not scale with this; expect to retune them after a large size change.',
+    links:[['font-size', MDN+'font-size']]
+  },
+  weight: {
+    title:'Weight',
+    body:'Only lands on weights the family actually ships. Anything else gets snapped to the nearest real weight or synthesised by the browser, which thickens strokes unevenly.',
+    links:[['font-weight', MDN+'font-weight']]
+  },
+  tracking: {
+    title:'Tracking',
+    body:'Letter spacing. Open it up once depth is large enough that neighbouring letters extrude into each other, which is the usual reason a deep shadow turns to mud.',
+    links:[['letter-spacing', MDN+'letter-spacing']]
+  },
+  slant: {
+    title:'Slant',
+    body:'Skews the whole word to imitate nib angle. Applied to the container, so the face and every shadow copy skew together and the extrusion stays true.',
+    links:[['skewX()', MDN+'transform-function/skewX']]
+  },
+  stroke: {
+    title:'Outline',
+    body:'Outline thickness on the face and on every shadow copy, so the shadow follows the outer edge of the outline instead of the raw glyph path. The stroke straddles the path, half inside and half out, so heavy values eat into the counters.',
+    links:[['-webkit-text-stroke', MDN+'-webkit-text-stroke']]
+  },
+  inkColor: {
+    title:'Ink',
+    body:'Color of the face fill in Solid mode, and of the outline in every mode.',
+    links:[['<color>', MDN+'color_value']]
+  },
+  bg: {
+    title:'Background',
+    body:'Paper color. Hollow fill reads this same value, so changing it also re-fills the face.',
+    links:[['background-color', MDN+'background-color']]
+  },
+  guidesOn: {
+    title:'Slant guides',
+    body:'Rule lines drawn as a repeating gradient, for checking that every letter shares one slant.',
+    links:[['repeating-linear-gradient()', MDN+'gradient/repeating-linear-gradient']]
+  },
+  guideAngle: {
+    title:'Guide angle',
+    body:'Degrees from horizontal. 55 is the usual italic and copperplate slant; 90 is upright.',
+    links:[['repeating-linear-gradient()', MDN+'gradient/repeating-linear-gradient']]
+  },
+  guideGap: {
+    title:'Guide gap',
+    body:'Distance between rule lines, measured perpendicular to them.',
+    links:[['repeating-linear-gradient()', MDN+'gradient/repeating-linear-gradient']]
+  }
+};
+
+const DIRS = {
+  tl:[-1,-1], t:[0,-1], tr:[1,-1],
+  l:[-1,0],   c:[0,0],  r:[1,0],
+  bl:[-1,1],  b:[0,1],  br:[1,1]
+};
+const PAD_ORDER = ['tl','t','tr','l','c','r','bl','b','br'];
+
+const FONTS = [
+  ['Snell Roundhand, cursive', 'Snell Roundhand'],
+  ['Apple Chancery, cursive', 'Apple Chancery'],
+  ['Zapfino, cursive', 'Zapfino'],
+  ['Brush Script MT, cursive', 'Brush Script MT'],
+  ['Didot, "Times New Roman", serif', 'Didot'],
+  ['Georgia, serif', 'Georgia'],
+  ['Baskerville, serif', 'Baskerville'],
+  ['Palatino, "Palatino Linotype", serif', 'Palatino'],
+  ['"Times New Roman", serif', 'Times New Roman'],
+  ['Optima, sans-serif', 'Optima'],
+  ['"Gill Sans", sans-serif', 'Gill Sans'],
+  ['Futura, sans-serif', 'Futura'],
+  ['Helvetica, Arial, sans-serif', 'Helvetica'],
+  ['"Arial Black", sans-serif', 'Arial Black'],
+  ['Impact, sans-serif', 'Impact'],
+  ['"Courier New", monospace', 'Courier New']
+];
+
+const MODE_SPECS = {
+  extrude: {label:'Flare', max:40, live:false},
+  flare:   {label:'Flare', max:40, live:true},
+  vanish:  {label:'Converge', max:95, live:true},
+  drop:    {label:'Flare', max:40, live:false}
+};
+
+const DEFAULTS = {
+  text:'Shadow', three:true, dir:'bl', mode:'extrude',
+  depth:28, amount:12, blur:0, opacity:100, shadowColor:'#b8b2a6',
+  font:'Snell Roundhand, cursive', customFont:'', fill:'ink',
+  size:200, weight:400, tracking:0, slant:0, stroke:0, inkColor:'#1b1b1c',
+  bg:'#f4f0e6', guidesOn:false, guideAngle:55, guideGap:44
+};
+
+const SLIDERS = {
+  depth:'px', amount:'%', blur:'px', opacity:'%', size:'px',
+  weight:'', tracking:'px', slant:'°', stroke:'px', guideAngle:'°', guideGap:'px'
+};
+
+const STORE = 'calligraphyShadow.v1';
+const state = load();
+
+const el = id => document.getElementById(id);
+const app = el('app'), word = el('word'), stage = el('stage'), guides = el('guides'), tip = el('tip');
+
+function load(){
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch {}
+  if (saved.mode === 'perspective') saved.mode = 'flare';
+  if (saved.amount === undefined && typeof saved.growth === 'number') saved.amount = saved.growth;
+  delete saved.growth;
+  const next = {...DEFAULTS, ...saved};
+  if (!MODE_SPECS[next.mode]) next.mode = DEFAULTS.mode;
+  next.amount = Math.min(MODE_SPECS[next.mode].max, Math.max(0, next.amount));
+  return next;
+}
+function save(){
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
+}
+
+function unit(dir){
+  const [x,y] = DIRS[dir];
+  const len = Math.hypot(x,y);
+  return len ? [x/len, y/len] : [0,0];
+}
+
+function stepCount(depth){
+  return Math.min(90, Math.max(2, Math.round(depth * 1.4)));
+}
+
+function copyScale(t){
+  if (state.mode === 'flare') return 1 + (state.amount / 100) * t;
+  if (state.mode === 'vanish') return Math.max(0.02, 1 - (state.amount / 100) * t);
+  return 1;
+}
+
+function build(){
+  const family = state.customFont.trim() || state.font;
+  word.style.fontFamily = family;
+  word.style.fontSize = state.size + 'px';
+  word.style.fontWeight = state.weight;
+  word.style.letterSpacing = state.tracking + 'px';
+  word.style.transform = `skewX(${-state.slant}deg)`;
+  stage.style.background = state.bg;
+  word.textContent = '';
+
+  const [ux,uy] = unit(state.dir);
+  const active = state.three && state.dir !== 'c' && state.depth > 0;
+
+  if (active) {
+    const group = document.createElement('div');
+    group.className = 'shadowGroup';
+    group.style.opacity = state.opacity / 100;
+    if (state.blur > 0) group.style.filter = `blur(${state.blur}px)`;
+
+    const copies = state.mode === 'drop' ? 1 : stepCount(state.depth);
+    for (let i = copies; i >= 1; i--) {
+      const t = i / copies;
+      const layer = document.createElement('div');
+      layer.className = 'layer';
+      layer.textContent = state.text;
+      const dx = ux * state.depth * t;
+      const dy = uy * state.depth * t;
+      layer.style.transform =
+        `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(${copyScale(t)})`;
+      layer.style.color = state.shadowColor;
+      layer.style.webkitTextStrokeWidth = state.stroke + 'px';
+      layer.style.webkitTextStrokeColor = state.shadowColor;
+      group.appendChild(layer);
+    }
+    word.appendChild(group);
+  }
+
+  const face = document.createElement('div');
+  face.className = 'face';
+  face.textContent = state.text;
+  face.style.color = state.fill === 'ink' ? state.inkColor
+    : state.fill === 'paper' ? state.bg
+    : 'transparent';
+  face.style.webkitTextStrokeWidth = state.stroke + 'px';
+  face.style.webkitTextStrokeColor = state.inkColor;
+  word.appendChild(face);
+
+  if (active && state.mode === 'vanish' && state.amount > 0) {
+    const dist = state.depth / (state.amount / 100);
+    if (dist <= 1600) {
+      const mark = document.createElement('div');
+      mark.className = 'vpMark';
+      mark.title = `Vanishing point · ${Math.round(dist)}px from centre`;
+      mark.style.transform = `translate(-50%,-50%) translate(${ux*dist}px,${uy*dist}px)`;
+      word.appendChild(mark);
+    }
+  }
+
+  guides.classList.toggle('isOn', state.guidesOn);
+  guides.style.background = state.guidesOn
+    ? `repeating-linear-gradient(${90 - state.guideAngle}deg,
+        transparent 0 ${state.guideGap - 1}px,
+        rgba(90,120,190,.28) ${state.guideGap - 1}px ${state.guideGap}px)`
+    : 'none';
+}
+
+function paint(){
+  el('text').value = state.text;
+  el('three').checked = state.three;
+  el('customFont').value = state.customFont;
+
+  [...el('pad').children].forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.dir === state.dir));
+  [...el('mode').children].forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+  [...el('fill').children].forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.fill === state.fill));
+
+  const spec = MODE_SPECS[state.mode];
+  el('amountLabel').textContent = spec.label;
+  el('amount').max = spec.max;
+  el('amountRow').classList.toggle('isOff', !spec.live);
+  el('amountSlider').classList.toggle('isOff', !spec.live);
+
+  for (const [key, suffix] of Object.entries(SLIDERS)) {
+    el(key).value = state[key];
+    el(key + 'Val').textContent = state[key] + suffix;
+  }
+  for (const key of ['shadowColor','inkColor','bg']) el(key).value = state[key];
+  el('font').value = state.font;
+  el('guidesOn').checked = state.guidesOn;
+}
+
+function set(key, value){
+  state[key] = value;
+  if (key === 'mode') state.amount = Math.min(MODE_SPECS[value].max, state.amount);
+  paint();
+  build();
+  save();
+}
+
+const fontSelect = el('font');
+for (const [value, label] of FONTS) {
+  const opt = document.createElement('option');
+  opt.value = value;
+  opt.textContent = label;
+  fontSelect.appendChild(opt);
+}
+
+el('text').addEventListener('input', e => set('text', e.target.value));
+el('customFont').addEventListener('input', e => set('customFont', e.target.value));
+el('three').addEventListener('change', e => set('three', e.target.checked));
+el('guidesOn').addEventListener('change', e => set('guidesOn', e.target.checked));
+fontSelect.addEventListener('change', e => set('font', e.target.value));
+
+for (const key of Object.keys(SLIDERS)) {
+  el(key).addEventListener('input', e => set(key, Number(e.target.value)));
+}
+for (const key of ['shadowColor','inkColor','bg']) {
+  el(key).addEventListener('input', e => set(key, e.target.value));
+}
+
+for (const [id, key] of [['pad','dir'],['mode','mode'],['fill','fill']]) {
+  el(id).addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (btn) set(key, btn.dataset[key]);
+  });
+}
+
+for (const row of document.querySelectorAll('[data-info]')) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'info';
+  btn.textContent = 'i';
+  btn.dataset.key = row.dataset.info;
+  btn.setAttribute('aria-label', 'About this control');
+  btn.setAttribute('aria-expanded', 'false');
+  (row.querySelector('label') || row).appendChild(btn);
+}
+
+function closeTip(){
+  tip.hidden = true;
+  tip.dataset.open = '';
+  for (const b of document.querySelectorAll('.info')) b.setAttribute('aria-expanded','false');
+}
+
+function openTip(btn){
+  const info = INFO[btn.dataset.key];
+  if (!info) return;
+  closeTip();
+  tip.querySelector('h4').textContent = info.title;
+  tip.querySelector('p').textContent = info.body;
+  const links = tip.querySelector('.tipLinks');
+  links.textContent = '';
+  for (const [label, href] of info.links || []) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = label;
+    links.appendChild(a);
+  }
+  tip.hidden = false;
+  tip.dataset.open = btn.dataset.key;
+  btn.setAttribute('aria-expanded','true');
+
+  const r = btn.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = r.right + 10;
+  if (left + w > innerWidth - 10) left = Math.max(10, r.left - w - 10);
+  let top = Math.min(r.top - 8, innerHeight - h - 10);
+  tip.style.left = left + 'px';
+  tip.style.top = Math.max(10, top) + 'px';
+}
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.info');
+  if (btn) {
+    if (tip.dataset.open === btn.dataset.key) closeTip();
+    else openTip(btn);
+    return;
+  }
+  if (!e.target.closest('.tip')) closeTip();
+});
+el('panel').addEventListener('scroll', closeTip);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeTip(); return; }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+
+  const nudge = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]}[e.key];
+  if (nudge) {
+    e.preventDefault();
+    const i = PAD_ORDER.indexOf(state.dir);
+    const col = Math.min(2, Math.max(0, (i % 3) + nudge[0]));
+    const row = Math.min(2, Math.max(0, Math.floor(i / 3) + nudge[1]));
+    set('dir', PAD_ORDER[row * 3 + col]);
+    return;
+  }
+  if (e.key === '3') set('three', !state.three);
+  if (e.key.toLowerCase() === 'h') { closeTip(); app.classList.toggle('isBare'); }
+});
+
+paint();
+build();
+</script>
+</body>
+</html>
