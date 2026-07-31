@@ -110,11 +110,14 @@
     padding:0 4px;font:inherit;font-size:10px;color:var(--muted)
   }
 
-  .stage{position:relative;overflow:auto;display:grid;place-items:center}
+  .stage{position:relative;overflow:hidden;display:grid;place-items:center}
   .guides{position:absolute;inset:0;pointer-events:none;display:none}
   .guides.isOn{display:block}
-  .canvas{position:relative;display:grid;place-items:center;min-width:100%;min-height:100%;padding:64px}
-  .word{position:relative;line-height:1;white-space:pre}
+  .anchor{position:absolute;left:50%;top:50%;width:0;height:0}
+  .word{
+    position:absolute;left:0;top:0;width:max-content;
+    line-height:1;white-space:pre
+  }
   .shadowGroup{position:absolute;inset:0}
   .layer{position:absolute;top:50%;left:50%;white-space:pre;-webkit-text-stroke-width:0}
   .face{position:relative}
@@ -133,6 +136,14 @@
     opacity:0;transition:.2s;pointer-events:none
   }
   .app.isBare .bareBadge{opacity:1}
+
+  .fitBadge{
+    position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:.08em;
+    text-transform:uppercase;color:#9aa2ae;background:rgba(20,22,26,.5);
+    border-radius:4px;padding:2px 6px;pointer-events:none;display:none
+  }
+  .fitBadge.isOn{display:block}
+  .app.isBare .fitBadge{display:none}
 
   @media (max-width:760px){
     .app{grid-template-columns:1fr;grid-template-rows:1fr minmax(0,46vh)}
@@ -240,9 +251,10 @@
 
   <main class="stage" id="stage">
     <div class="guides" id="guides"></div>
-    <div class="canvas">
+    <div class="anchor">
       <div class="word" id="word"></div>
     </div>
+    <span class="fitBadge" id="fitBadge"></span>
     <span class="bareBadge">press h for controls</span>
   </main>
 </div>
@@ -419,7 +431,8 @@ const STORE = 'calligraphyShadow.v1';
 const state = load();
 
 const el = id => document.getElementById(id);
-const app = el('app'), word = el('word'), stage = el('stage'), guides = el('guides'), tip = el('tip');
+const app = el('app'), word = el('word'), stage = el('stage'), guides = el('guides'),
+      tip = el('tip'), fitBadge = el('fitBadge');
 
 function load(){
   let saved = {};
@@ -452,13 +465,43 @@ function copyScale(t){
   return 1;
 }
 
+function applyFit(){
+  const skew = `skewX(${-state.slant}deg)`;
+  const centre = 'translate(-50%,-50%)';
+  const face = word.querySelector('.face');
+  if (!face) { word.style.transform = `${centre} ${skew}`; return; }
+
+  const w = face.offsetWidth, h = face.offsetHeight;
+  const [ux,uy] = unit(state.dir);
+  const reach = state.three ? state.depth : 0;
+  const far = copyScale(1);
+  const bleed = state.blur * 2;
+  const lean = Math.abs(Math.tan(state.slant * Math.PI / 180)) * h / 2;
+  const pad = innerWidth <= 760 ? 16 : 40;
+
+  const left   = Math.min(-w/2, ux*reach - w*far/2) - lean - bleed;
+  const right  = Math.max( w/2, ux*reach + w*far/2) + lean + bleed;
+  const top    = Math.min(-h/2, uy*reach - h*far/2) - bleed;
+  const bottom = Math.max( h/2, uy*reach + h*far/2) + bleed;
+
+  const roomW = Math.max(40, stage.clientWidth - pad * 2);
+  const roomH = Math.max(40, stage.clientHeight - pad * 2);
+  const fit = Math.min(1, roomW / (right - left), roomH / (bottom - top));
+  const shiftX = -((left + right) / 2) * fit;
+  const shiftY = -((top + bottom) / 2) * fit;
+
+  word.style.transform =
+    `${centre} translate(${shiftX}px,${shiftY}px) scale(${fit}) ${skew}`;
+  fitBadge.classList.toggle('isOn', fit < 0.995);
+  fitBadge.textContent = `fit ${Math.round(fit * 100)}%`;
+}
+
 function build(){
   const family = state.customFont.trim() || state.font;
   word.style.fontFamily = family;
   word.style.fontSize = state.size + 'px';
   word.style.fontWeight = state.weight;
   word.style.letterSpacing = state.tracking + 'px';
-  word.style.transform = `skewX(${-state.slant}deg)`;
   stage.style.background = state.bg;
   word.textContent = '';
 
@@ -509,6 +552,8 @@ function build(){
       word.appendChild(mark);
     }
   }
+
+  applyFit();
 
   guides.classList.toggle('isOn', state.guidesOn);
   guides.style.background = state.guidesOn
@@ -637,6 +682,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.tip')) closeTip();
 });
 el('panel').addEventListener('scroll', closeTip);
+addEventListener('resize', applyFit);
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeTip(); return; }
