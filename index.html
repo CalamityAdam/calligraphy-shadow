@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Calligraphy Shadow Studio</title>
 <meta name="description" content="A draw-along tool for placing shadows on hand-lettered type. Pick a direction, pick a construction — extrude, flare, one-point perspective, drop — and see exactly which edges take shadow.">
 <link rel="canonical" href="https://shadow.adumb.dev/">
@@ -24,7 +24,7 @@
     font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
     color:var(--ink);background:var(--panel);overflow:hidden;
   }
-  .app{display:grid;grid-template-columns:300px 1fr;height:100vh}
+  .app{display:grid;grid-template-columns:300px 1fr;height:100vh;height:100dvh}
   .app.isBare{grid-template-columns:0 1fr}
   .app.isBare .panel{display:none}
 
@@ -155,10 +155,13 @@
   .app.isBare .fitBadge{display:none}
 
   @media (max-width:760px){
-    .app{grid-template-columns:1fr;grid-template-rows:1fr minmax(0,46vh)}
+    .app{grid-template-columns:1fr;grid-template-rows:1fr minmax(0,46vh);grid-template-rows:1fr minmax(0,46dvh)}
     .app.isBare{grid-template-columns:1fr;grid-template-rows:1fr 0}
     .stage{grid-row:1}
-    .panel{grid-row:2;border-right:0;border-top:1px solid var(--line);padding-bottom:24px}
+    .panel{
+      grid-row:2;border-right:0;border-top:1px solid var(--line);
+      padding-bottom:calc(24px + env(safe-area-inset-bottom))
+    }
     .panel-title{position:sticky;top:-16px;background:var(--panel);padding:4px 0 8px;margin:0 0 8px;z-index:2}
     .tip{width:min(274px,calc(100vw - 20px))}
     .hint{display:none}
