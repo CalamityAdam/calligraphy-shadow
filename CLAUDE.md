@@ -24,7 +24,7 @@ Read the `<script>` block top-to-bottom. What follows is what a single pass won'
 
 **Mode-dependent slider.** Flare and Vanish share one `amount` value with different labels and maxes (`MODE_SPECS`). Switching modes clamps `amount` down to the new max, so going Vanish 95 → Flare yields 40, not an out-of-range value.
 
-**`load()` migrates old persisted state.** The `perspective` mode was renamed to `flare` and `growth` to `amount`; both are translated on read, and an unrecognized mode falls back to the default. Keep migrations here rather than versioning the storage key — the state is small and disposable enough that a rename is cheaper than a schema bump.
+**Reset clears the state key, not all of localStorage.** `resetBtn` calls `localStorage.removeItem(STORE)` and reassigns `state` back to `DEFAULTS`, rather than `localStorage.clear()`. `STORE` is the only key this app owns today, so the effect is identical either way — but the moment there's a second key (saved presets, say), a blanket clear would take those out too. Scoping the reset to `STORE` now means presets can land later without a reset button that quietly deletes them. The `perspective` mode was renamed to `flare` and `growth` to `amount`; both are translated on read, and an unrecognized mode falls back to the default. Keep migrations here rather than versioning the storage key — the state is small and disposable enough that a rename is cheaper than a schema bump.
 
 **Info tooltips are generated, not authored inline.** Any element carrying `data-info="<key>"` gets an `i` button injected into its `<label>`, and the copy plus MDN links come from the `INFO` map. To document a new control, add a `data-info` attribute and an `INFO` entry — never hand-write a button.
 

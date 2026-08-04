@@ -110,6 +110,15 @@
     padding:0 4px;font:inherit;font-size:10px;color:var(--muted)
   }
 
+  .resetBtn{
+    display:block;width:100%;min-height:40px;margin-top:16px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+    color:var(--muted);cursor:pointer;font:inherit;font-size:12px;letter-spacing:.02em;
+    transition:.12s
+  }
+  .resetBtn:hover{border-color:#c0524a;color:#e2938c}
+  .resetBtn:active{background:#23262c}
+
   .stage{position:relative;overflow:hidden;display:grid;place-items:center}
   .guides{position:absolute;inset:0;pointer-events:none;display:none}
   .guides.isOn{display:block}
@@ -247,6 +256,8 @@
       <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move shadow direction ·
       <kbd>3</kbd> toggle 3D · <kbd>h</kbd> hide panel
     </p>
+
+    <button type="button" class="resetBtn" id="resetBtn">Reset to defaults</button>
   </aside>
 
   <main class="stage" id="stage">
@@ -625,6 +636,15 @@ for (const [id, key] of [['pad','dir'],['mode','mode'],['fill','fill']]) {
     if (btn) set(key, btn.dataset[key]);
   });
 }
+
+el('resetBtn').addEventListener('click', () => {
+  if (!confirm('Reset every control back to its default?')) return;
+  try { localStorage.removeItem(STORE); } catch {}
+  Object.assign(state, DEFAULTS);
+  paint();
+  build();
+  save();
+});
 
 for (const row of document.querySelectorAll('[data-info]')) {
   const btn = document.createElement('button');
