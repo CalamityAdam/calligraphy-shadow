@@ -32,6 +32,10 @@ Read the `<script>` block top-to-bottom. What follows is what a single pass won'
 
 **Info tooltips are generated, not authored inline.** Any element carrying `data-info="<key>"` gets an `i` button injected into its `<label>`, and the copy plus MDN links come from the `INFO` map. To document a new control, add a `data-info` attribute and an `INFO` entry — never hand-write a button.
 
+**`.app.isBare` is a single grid column, not a zeroed-out one.** `.app` has exactly two children, `.panel` and `.stage`. `.app.isBare .panel{display:none}` removes `.panel` from the grid entirely, leaving `.stage` as the sole item — with no explicit `grid-column`, it's auto-placed into the *first* column track. `grid-template-columns:0 1fr` used to put that lone item in the 0px track, collapsing the whole composition to zero width the moment you pressed `h`. `grid-template-columns:1fr` (one track) is what actually works, and it's what the mobile override already did — desktop just hadn't matched it.
+
+**`og.png` is a screenshot of the tool, not a hand-drawn asset.** It's `Shadow` in Snell Roundhand, Vanish mode, dir `br`, depth 46, amount 78, size 220, captured from bare mode (`h`) at a 1200×630 viewport and downsampled with `sips`. Regenerate the same way after any change to the Vanish math, the default palette, or bare mode's layout — don't hand-edit the PNG.
+
 ## Workflow
 
 - Default branch is `master`. Push directly; no PRs unless asked.

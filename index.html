@@ -12,7 +12,11 @@
 <meta property="og:url" content="https://shadow.adumb.dev/">
 <meta property="og:title" content="Calligraphy Shadow Studio">
 <meta property="og:description" content="Pick a direction, pick a construction, and see exactly which edges of a hand-lettered word take shadow.">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://shadow.adumb.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://shadow.adumb.dev/og.png">
 <style>
   *,*::before,*::after{box-sizing:border-box}
   :root{
@@ -25,7 +29,7 @@
     color:var(--ink);background:var(--panel);overflow:hidden;
   }
   .app{display:grid;grid-template-columns:300px 1fr;height:100vh;height:100dvh}
-  .app.isBare{grid-template-columns:0 1fr}
+  .app.isBare{grid-template-columns:1fr}
   .app.isBare .panel{display:none}
 
   .panel{
@@ -165,6 +169,7 @@
     .panel-title{position:sticky;top:-16px;background:var(--panel);padding:4px 0 8px;margin:0 0 8px;z-index:2}
     .tip{width:min(274px,calc(100vw - 20px))}
     .hint{display:none}
+    textarea,select,input[type=text],input[type=number]{font-size:16px}
   }
 </style>
 </head>
