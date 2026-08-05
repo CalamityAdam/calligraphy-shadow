@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Web Share API test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, system-ui, sans-serif;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
+    line-height: 1.5;
+  }
+  h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+  .status { font-size: 0.9rem; opacity: 0.7; margin-bottom: 1.5rem; }
+  button {
+    display: block;
+    width: 100%;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    border-radius: 10px;
+    border: 1px solid #8884;
+    background: #8881 ;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  pre {
+    background: #8881;
+    border-radius: 10px;
+    padding: 0.75rem;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 3rem;
+  }
+  label { display: block; font-size: 0.85rem; margin: 1.25rem 0 0.4rem; opacity: 0.7; }
+</style>
+</head>
+<body>
+  <h1>navigator.share() test</h1>
+  <div class="status" id="status">checking support…</div>
+
+  <button id="shareLink">Share link + text</button>
+  <button id="shareImage">Share generated image (file)</button>
+
+  <label for="log">Result log</label>
+  <pre id="log">—</pre>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const shareLinkBtn = document.getElementById('shareLink');
+    const shareImageBtn = document.getElementById('shareImage');
+
+    function log(msg) {
+      logEl.textContent = `${new Date().toLocaleTimeString()} — ${msg}`;
+    }
+
+    const hasShare = typeof navigator.share === 'function';
+    statusEl.textContent = hasShare
+      ? 'navigator.share is supported'
+      : 'navigator.share NOT supported in this browser';
+    shareLinkBtn.disabled = !hasShare;
+    shareImageBtn.disabled = !hasShare;
+
+    shareLinkBtn.addEventListener('click', async () => {
+      try {
+        await navigator.share({
+          title: 'Web Share API test',
+          text: 'Testing navigator.share from shadow.adumb.dev',
+          url: location.href,
+        });
+        log('share() resolved (link+text)');
+      } catch (err) {
+        log(`share() rejected: ${err.name}: ${err.message}`);
+      }
+    });
+
+    shareImageBtn.addEventListener('click', async () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 600;
+        canvas.height = 300;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#222';
+        ctx.fillRect(0, 0, 600, 300);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 48px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Shared from', 300, 130);
+        ctx.fillText('adumb.dev', 300, 190);
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        const file = new File([blob], 'test-share.png', { type: 'image/png' });
+
+        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+          log('canShare() says files are not shareable here');
+          return;
+        }
+
+        await navigator.share({
+          files: [file],
+          title: 'Generated test image',
+          text: 'File share test',
+        });
+        log('share() resolved (file)');
+      } catch (err) {
+        log(`share() rejected: ${err.name}: ${err.message}`);
+      }
+    });
+  </script>
+</body>
+</html>
